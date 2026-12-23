@@ -63,8 +63,9 @@ jobs:
           retention-days: 30
 
   build-macos:
-    # macos-14 为 Apple Silicon（arm64），与本地 M 系列 Mac 匹配
-    runs-on: macos-14
+    # macos-15 为 Apple Silicon（arm64），与本地 M 系列 Mac 匹配；
+    # macos-14 镜像已于 2026-11-02 退役，不可再使用
+    runs-on: macos-15
 
     steps:
       - name: 检出代码
