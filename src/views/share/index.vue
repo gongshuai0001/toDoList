@@ -1,10 +1,10 @@
 <template>
   <div>
     <v-card class="pa-4 mb-4">
-      <div class="text-subtitle-1 font-weight-bold mb-2">当前为本地版本</div>
+      <div class="text-subtitle-1 font-weight-bold mb-2">云端账号版本</div>
       <div class="text-body-2 text-medium-emphasis">
-        所有任务与笔记仅保存在当前浏览器中，不会上传到任何服务器。换设备或清理浏览器数据前，请先导出备份文件。<br><br>
-        好友共享清单、协作进度与排行榜需要云端账号体系，后续升级云端后开放。
+        所有任务与笔记保存在云端服务器，按账号独立隔离，登录同一账号即可跨设备同步。<br><br>
+        仍可通过 JSON 文件手动备份或恢复数据；好友共享清单与协作排行榜将在后续版本开放。
       </div>
     </v-card>
 
@@ -47,15 +47,15 @@ function onFileChange(e) {
   const file = e.target.files?.[0]
   if (!file) return
   const reader = new FileReader()
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const data = JSON.parse(String(reader.result))
       if (!confirm('导入将覆盖当前所有任务和笔记，确定继续吗？')) return
-      const res = store.importData(data)
+      const res = await store.importData(data)
       if (!res.ok) { toast('导入失败：' + res.message); return }
       toast('导入成功，共 ' + res.count + ' 条任务')
     } catch (err) {
-      toast('导入失败：文件格式无效')
+      toast('导入失败：' + (err.message || '文件格式无效'))
     }
     e.target.value = ''
   }

@@ -109,7 +109,7 @@ function toggleWeek(day) {
   else form.repeatDays.push(day)
 }
 
-function submit() {
+async function submit() {
   const title = form.title.trim()
   if (!title) { toast('请填写任务标题'); return }
   const payload = {
@@ -121,23 +121,31 @@ function submit() {
     repeatDays: form.repeatDays.slice().sort(),
     desc: form.desc.trim(),
   }
-  if (props.task) {
-    store.updateTask(props.task.id, payload)
-    toast('已保存修改')
-  } else {
-    store.addTask(payload)
-    toast('任务已创建')
+  try {
+    if (props.task) {
+      await store.updateTask(props.task.id, payload)
+      toast('已保存修改')
+    } else {
+      await store.addTask(payload)
+      toast('任务已创建')
+    }
+    emit('update:modelValue', false)
+    emit('saved')
+  } catch (e) {
+    toast(e.message)
   }
-  emit('update:modelValue', false)
-  emit('saved')
 }
 
-function remove() {
+async function remove() {
   if (!confirm('确定删除这条任务？')) return
-  store.deleteTask(props.task.id)
-  emit('update:modelValue', false)
-  emit('saved')
-  toast('已删除任务')
+  try {
+    await store.deleteTask(props.task.id)
+    emit('update:modelValue', false)
+    emit('saved')
+    toast('已删除任务')
+  } catch (e) {
+    toast(e.message)
+  }
 }
 </script>
 

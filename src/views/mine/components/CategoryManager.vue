@@ -40,17 +40,25 @@ const store = useTodoStore()
 const toast = inject('toast', () => {})
 const newName = ref('')
 
-function add() {
+async function add() {
   const name = newName.value.trim()
   if (!name) { toast('请输入标签名'); return }
-  if (!store.addCategory(name)) { toast('标签已存在或已达上限'); return }
-  newName.value = ''
-  toast('已添加标签')
+  try {
+    if (!(await store.addCategory(name))) { toast('标签已存在或已达上限'); return }
+    newName.value = ''
+    toast('已添加标签')
+  } catch (e) {
+    toast(e.message)
+  }
 }
-function remove(name) {
+async function remove(name) {
   if (!confirm('删除标签「' + name + '」？该标签下的任务将保留。')) return
-  store.deleteCategory(name)
-  toast('已删除标签')
+  try {
+    await store.deleteCategory(name)
+    toast('已删除标签')
+  } catch (e) {
+    toast(e.message)
+  }
 }
 </script>
 

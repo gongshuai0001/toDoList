@@ -1,36 +1,16 @@
 import { defineStore } from 'pinia'
-import {
-  STORAGE_KEY,
-  todayStr,
-  uid,
-  toDateStr,
-  nextRepeatDate,
-  pad,
-} from './todo-utils.js'
+import { request } from '@/api/request.js'
+import { todayStr, toDateStr, pad } from './todo-utils.js'
 
 function defaultState() {
-  return { version: 1, categories: ['日常', '工作'], tasks: [], notes: [], notified: {} }
+  return { categories: ['日常', '工作'], tasks: [], notes: [], notified: {}, loading: false, loaded: false }
 }
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return defaultState()
-    const data = JSON.parse(raw)
-    if (!data || typeof data !== 'object') return defaultState()
-    return Object.assign(defaultState(), data, {
-      categories: Array.isArray(data.categories) ? data.categories : ['日常', '工作'],
-      tasks: Array.isArray(data.tasks) ? data.tasks : [],
-      notes: Array.isArray(data.notes) ? data.notes : [],
-      notified: data.notified && typeof data.notified === 'object' ? data.notified : {},
-    })
-  } catch (e) {
-    return defaultState()
-  }
-}
-
+/**
+ * 业务数据全部来自云端 API，页面访问的是本地镜像；每次写操作成功后同步镜像。
+ */
 export const useTodoStore = defineStore('todo', {
-  state: () => loadState(),
+  state: defaultState,
 
   getters: {
     activeTasks: (s) => s.tasks.filter((t) => !t.done && !(t.planDate && t.planDate < todayStr())),
@@ -65,102 +45,90 @@ export const useTodoStore = defineStore('todo', {
   },
 
   actions: {
-    save() {
+    /** 登录后拉取全量数据。 */
+    async load() {
+      this.loading = true
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          version: 1,
-          categories: this.categories,
-          tasks: this.tasks,
-          notes: this.notes,
-          notified: this.notified,
-        }))
-        return true
-      } catch (e) {
-        return false
+        const data = await request('/state')
+        this.categories = data.categories && data.categories.length ? data.categories : ['日常', '工作']
+        this.tasks = data.tasks || []
+        this.notes = data.notes || []
+        this.loaded = true
+      } finally {
+        this.loading = false
       }
     },
 
-    addTask(payload) {
-      const task = Object.assign({
-        id: uid(),
-        done: false,
-        doneAt: null,
-        createdAt: new Date().toISOString(),
-      }, payload)
+    reset() {
+      this.$patch(defaultState())
+    },
+
+    async addTask(payload) {
+      const task = await request('/tasks', { method: 'POST', body: JSON.stringify(payload) })
       this.tasks.push(task)
-      this.save()
       return task
     },
 
-    updateTask(id, patch) {
-      const t = this.tasks.find((x) => x.id === id)
-      if (!t) return
-      Object.assign(t, patch)
-      this.save()
+    async updateTask(id, patch) {
+      const task = await request('/tasks/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(patch) })
+      const i = this.tasks.findIndex((x) => x.id === id)
+      if (i >= 0) this.tasks[i] = task
+      return task
     },
 
-    toggleTask(id) {
-      const t = this.tasks.find((x) => x.id === id)
-      if (!t) return { repeated: false, done: false }
-      t.done = !t.done
-      t.doneAt = t.done ? new Date().toISOString() : null
-      let repeated = false
-      if (t.done && t.repeatDays && t.repeatDays.length) {
-        const next = nextRepeatDate(t.planDate, t.repeatDays)
-        if (next) {
-          this.tasks.push(Object.assign({}, t, {
-            id: uid(),
-            done: false,
-            doneAt: null,
-            planDate: next,
-            createdAt: new Date().toISOString(),
-          }))
-          repeated = true
-        }
+    async toggleTask(id) {
+      const data = await request('/tasks/' + encodeURIComponent(id) + '/toggle', { method: 'POST' })
+      const i = this.tasks.findIndex((x) => x.id === id)
+      if (i >= 0) this.tasks[i] = data.task
+      else this.tasks.push(data.task)
+      if (data.repeatedTask && !this.tasks.some((x) => x.id === data.repeatedTask.id)) {
+        this.tasks.push(data.repeatedTask)
       }
-      this.save()
-      return { repeated, done: t.done }
+      return { repeated: Boolean(data.repeatedTask), done: Boolean(data.task.done) }
     },
 
-    deleteTask(id) {
+    async deleteTask(id) {
+      await request('/tasks/' + encodeURIComponent(id), { method: 'DELETE' })
       this.tasks = this.tasks.filter((t) => t.id !== id)
-      this.save()
     },
 
-    addNote(payload) {
-      const note = Object.assign({ id: uid(), title: '', content: '', updatedAt: new Date().toISOString() }, payload)
+    async addNote(payload) {
+      const note = await request('/notes', { method: 'POST', body: JSON.stringify(payload) })
       this.notes.push(note)
-      this.save()
       return note
     },
 
-    updateNote(id, patch) {
-      const n = this.notes.find((x) => x.id === id)
-      if (!n) return
-      Object.assign(n, patch, { updatedAt: new Date().toISOString() })
-      this.save()
+    async updateNote(id, patch) {
+      const note = await request('/notes/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(patch) })
+      const i = this.notes.findIndex((x) => x.id === id)
+      if (i >= 0) this.notes[i] = note
+      return note
     },
 
-    deleteNote(id) {
+    async deleteNote(id) {
+      await request('/notes/' + encodeURIComponent(id), { method: 'DELETE' })
       this.notes = this.notes.filter((n) => n.id !== id)
-      this.save()
     },
 
-    addCategory(name) {
+    async addCategory(name) {
       const clean = String(name || '').trim()
       if (!clean || this.categories.includes(clean) || clean === '全部' || this.categories.length >= 4) return false
-      this.categories.push(clean)
-      this.save()
+      const data = await request('/categories', {
+        method: 'PUT',
+        body: JSON.stringify({ categories: [...this.categories, clean] }),
+      })
+      this.categories = data.categories
+      await this.load()
       return true
     },
 
-    deleteCategory(name) {
-      this.categories = this.categories.filter((c) => c !== name)
-      const fallback = this.categories[0] || '未分类'
-      this.tasks.forEach((t) => {
-        if (t.category === name) t.category = fallback
+    async deleteCategory(name) {
+      const data = await request('/categories', {
+        method: 'PUT',
+        body: JSON.stringify({ categories: this.categories.filter((c) => c !== name) }),
       })
-      this.save()
+      this.categories = data.categories
+      await this.load()
     },
 
     buildExportPayload() {
@@ -168,9 +136,9 @@ export const useTodoStore = defineStore('todo', {
         app: 'toDoList',
         version: 1,
         exportedAt: new Date().toISOString(),
-        categories: this.categories,
-        tasks: this.tasks,
-        notes: this.notes,
+        categories: this.categories.slice(),
+        tasks: this.tasks.slice(),
+        notes: this.notes.slice(),
       }
     },
 
@@ -188,23 +156,21 @@ export const useTodoStore = defineStore('todo', {
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     },
 
-    importData(data) {
+    async importData(data) {
       if (!data || !Array.isArray(data.tasks)) return { ok: false, message: '文件格式无效' }
-      this.categories = Array.isArray(data.categories) && data.categories.length
-        ? data.categories.slice(0, 6)
-        : ['日常', '工作']
-      this.tasks = data.tasks
-      this.notes = Array.isArray(data.notes) ? data.notes : []
+      const res = await request('/import', { method: 'POST', body: JSON.stringify(data) })
+      this.categories = res.categories || ['日常', '工作']
+      this.tasks = res.tasks || []
+      this.notes = res.notes || []
       this.notified = {}
-      this.save()
       return { ok: true, count: this.tasks.length }
     },
 
-    clearAll() {
+    async clearAll() {
+      await request('/clear', { method: 'POST' })
       this.tasks = []
       this.notes = []
       this.notified = {}
-      this.save()
     },
 
     checkReminders() {
@@ -229,7 +195,6 @@ export const useTodoStore = defineStore('todo', {
         if (keys.length > 200) {
           this.notified = Object.fromEntries(keys.slice(-100).map((k) => [k, true]))
         }
-        this.save()
       }
       return fired
     },

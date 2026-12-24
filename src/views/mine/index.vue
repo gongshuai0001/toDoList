@@ -3,6 +3,16 @@
     <v-card class="pa-4 mb-3">
       <div class="d-flex align-center justify-space-between">
         <div>
+          <div class="text-subtitle-1 font-weight-bold">{{ auth.user?.username || '当前账号' }}</div>
+          <div class="text-caption-muted">数据已同步至云端服务器</div>
+        </div>
+        <v-btn variant="outlined" size="small" prepend-icon="mdi-logout" @click="onLogout">退出登录</v-btn>
+      </div>
+    </v-card>
+
+    <v-card class="pa-4 mb-3">
+      <div class="d-flex align-center justify-space-between">
+        <div>
           <div class="text-subtitle-1 font-weight-bold">Lv.{{ store.levelInfo.level }} 自律新手</div>
           <div class="text-caption-muted">累计完成 {{ store.levelInfo.total }} 个任务 · 再完成 {{ 10 - store.levelInfo.progress }} 个升级</div>
         </div>
@@ -53,7 +63,7 @@
       </div>
     </v-card>
 
-    <div class="text-caption-muted text-center pb-4">数据仅保存在当前设备浏览器 · 建议定期导出备份</div>
+    <div class="text-caption-muted text-center pb-4">数据保存在云端并与其他账号隔离 · 建议定期导出备份</div>
 
     <input ref="fileInput" type="file" accept=".json,application/json" class="d-none" @change="onFileChange">
     <CategoryManager v-model="categoryDialog" />
@@ -64,12 +74,14 @@
 import { computed, inject, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTodoStore } from '@/stores/todo.js'
+import { useAuthStore } from '@/stores/auth.js'
 import { QUADRANTS } from '@/stores/todo-utils.js'
 import { QUADRANT_COLORS } from '@/plugins/echarts.js'
 import EChart from '@/components/common/EChart.vue'
 import CategoryManager from './components/CategoryManager.vue'
 
 const store = useTodoStore()
+const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const toast = inject('toast', () => {})
@@ -115,24 +127,33 @@ function onFileChange(e) {
   const file = e.target.files?.[0]
   if (!file) return
   const reader = new FileReader()
-  reader.onload = () => {
+  reader.onload = async () => {
     try {
       const data = JSON.parse(String(reader.result))
       if (!confirm('导入将覆盖当前所有任务和笔记，确定继续吗？')) return
-      const res = store.importData(data)
+      const res = await store.importData(data)
       if (!res.ok) { toast('导入失败：' + res.message); return }
       toast('导入成功，共 ' + res.count + ' 条任务')
     } catch (err) {
-      toast('导入失败：文件格式无效')
+      toast('导入失败：' + (err.message || '文件格式无效'))
     }
     e.target.value = ''
   }
   reader.readAsText(file, 'utf-8')
 }
-function clearAll() {
+async function clearAll() {
   if (!confirm('将清空全部任务和笔记，且不可恢复。确定继续吗？')) return
-  store.clearAll()
-  toast('已清空全部数据')
+  try {
+    await store.clearAll()
+    toast('已清空全部数据')
+  } catch (e) {
+    toast(e.message)
+  }
+}
+function onLogout() {
+  auth.logout()
+  store.reset()
+  router.replace({ name: 'login' })
 }
 
 onMounted(() => {

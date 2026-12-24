@@ -109,9 +109,13 @@ function openEdit(task) {
   defaultDate.value = ''
   dialog.value = true
 }
-function onToggle(id) {
-  const res = store.toggleTask(id)
-  toast(res.repeated ? '已完成，并生成下个周期任务' : res.done ? '已完成任务' : '已恢复为进行中')
+async function onToggle(id) {
+  try {
+    const res = await store.toggleTask(id)
+    toast(res.repeated ? '已完成，并生成下个周期任务' : res.done ? '已完成任务' : '已恢复为进行中')
+  } catch (e) {
+    toast(e.message)
+  }
 }
 function goCategories() {
   router.push({ name: 'mine', query: { manage: 'categories' } })

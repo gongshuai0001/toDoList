@@ -35,19 +35,27 @@ watch(() => props.modelValue, (open) => {
   form.content = props.note ? props.note.content || '' : ''
 })
 
-function submit() {
+async function submit() {
   const title = form.title.trim()
   const content = form.content.trim()
   if (!title && !content) { toast('请输入笔记内容'); return }
-  if (props.note) store.updateNote(props.note.id, { title, content })
-  else store.addNote({ title, content })
-  emit('update:modelValue', false)
-  toast('笔记已保存')
+  try {
+    if (props.note) await store.updateNote(props.note.id, { title, content })
+    else await store.addNote({ title, content })
+    emit('update:modelValue', false)
+    toast('笔记已保存')
+  } catch (e) {
+    toast(e.message)
+  }
 }
-function remove() {
+async function remove() {
   if (!confirm('确定删除这条笔记？')) return
-  store.deleteNote(props.note.id)
-  emit('update:modelValue', false)
-  toast('已删除笔记')
+  try {
+    await store.deleteNote(props.note.id)
+    emit('update:modelValue', false)
+    toast('已删除笔记')
+  } catch (e) {
+    toast(e.message)
+  }
 }
 </script>
