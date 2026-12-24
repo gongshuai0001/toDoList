@@ -95,3 +95,15 @@ body {
 @media (max-width: 959px) {
   .app-sidebar { display: none !important; }
 }
+
+/* Editor.js 块工具下拉菜单：脱离弹窗滚动容器，避免被 overflow 裁切 */
+.editor-popover-fixed > .ce-popover__container {
+  position: fixed !important;
+  left: var(--pop-fixed-left, 0px) !important;
+  top: var(--pop-fixed-top, 0px) !important;
+  right: auto !important;
+  bottom: auto !important;
+  max-height: var(--pop-fixed-max-h, 270px) !important;
+  z-index: 3100 !important;
+}
+

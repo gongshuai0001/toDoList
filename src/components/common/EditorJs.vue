@@ -18,12 +18,20 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
+/** @editorjs/list 2.x 自带 Checklist 入口，与独立的 @editorjs/checklist 重复；此处只保留无序/有序列表。 */
+class ListTools extends List {
+  static get toolbox() {
+    return super.toolbox.filter((item) => item.title !== 'Checklist')
+  }
+}
+
 const holderEl = ref(null)
 let editor = null
 let ready = false
 let disposed = false
 let saveTimer = null
 let saveChain = Promise.resolve()
+let popoverObserver = null
 
 /** 兼容旧版纯文本与 Editor.js JSON 数据，统一转换为 Editor.js 初始数据。 */
 function parseData(raw) {
@@ -42,14 +50,16 @@ function parseData(raw) {
   }
 }
 
+function hasContent(node) {
+  if (typeof node === 'string') return !!node.replace(/<[^>]*>/g, '').trim()
+  if (!node || typeof node !== 'object') return false
+  return hasContent(node.text) || hasContent(node.content) ||
+    (Array.isArray(node.items) && node.items.some(hasContent))
+}
+
 function isEmptyOutput(output) {
   if (!output || !Array.isArray(output.blocks)) return true
-  return output.blocks.every((b) => {
-    const d = b.data || {}
-    if (typeof d.text === 'string') return !d.text.replace(/<[^>]*>/g, '').trim()
-    if (Array.isArray(d.items)) return d.items.every((i) => !String(i?.text || '').replace(/<[^>]*>/g, '').trim())
-    return true
-  })
+  return output.blocks.every((b) => !hasContent(b.data))
 }
 
 /** 串行保存，避免 onChange 与表单提交时并发调用 editor.save()。 */
@@ -70,19 +80,91 @@ function scheduleSave() {
   saveTimer = setTimeout(saveNow, 260)
 }
 
+/** 找到最近的 fixed 包含块（contain: layout / transform 等会改变 fixed 的参考系）。 */
+function fixedContainingBlock(el) {
+  let p = el.parentElement
+  while (p && p !== document.documentElement) {
+    const s = getComputedStyle(p)
+    if (
+      s.transform !== 'none' ||
+      s.filter !== 'none' ||
+      s.perspective !== 'none' ||
+      /layout|paint|strict|content/.test(s.contain) ||
+      /transform|perspective|filter/.test(s.willChange || '')
+    ) return p
+    p = p.parentElement
+  }
+  return document.body
+}
+
+/**
+ * Editor.js 的块菜单（加号/设置）默认用 absolute 定位，会被弹窗卡片的 overflow 裁切。
+ * 打开时改为 fixed 定位，按触发按钮的视口坐标摆放，并在空间不足时自动向上/靠左翻转。
+ */
+function placePopover(pop) {
+  if (!pop.classList.contains('ce-popover--opened') || pop.classList.contains('ce-popover--nested')) return
+  const container = pop.querySelector('.ce-popover__container')
+  const actions = pop.closest('.ce-toolbar__actions')
+  const trigger = actions?.querySelector('.ce-toolbar__plus, .ce-toolbar__settings-btn') || actions
+  if (!container || !trigger) return
+
+  const tr = trigger.getBoundingClientRect()
+  const width = container.offsetWidth || 200
+  const height = parseFloat(pop.style.getPropertyValue('--popover-height')) || container.getBoundingClientRect().height || 270
+  const margin = 8
+  const gap = 8
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+
+  const spaceAbove = tr.top - gap - margin
+  const spaceBelow = vh - margin - (tr.bottom + gap)
+  let top
+  if (spaceAbove >= height) top = tr.top - gap - height
+  else if (spaceBelow >= height) top = tr.bottom + gap
+  else top = spaceAbove >= spaceBelow ? margin : Math.max(margin, vh - margin - height)
+  const left = Math.min(Math.max(margin, tr.left), Math.max(margin, vw - width - margin))
+  const maxHeight = Math.min(height, Math.max(120, vh - top - margin))
+
+  const cb = fixedContainingBlock(pop)
+  const cbr = cb.getBoundingClientRect()
+  pop.style.setProperty('--pop-fixed-left', `${Math.round(left - cbr.left)}px`)
+  pop.style.setProperty('--pop-fixed-top', `${Math.round(top - cbr.top)}px`)
+  pop.style.setProperty('--pop-fixed-max-h', `${Math.round(maxHeight)}px`)
+  pop.classList.add('editor-popover-fixed')
+}
+
+function repositionOpenPopovers() {
+  if (!holderEl.value) return
+  holderEl.value.querySelectorAll('.ce-popover--opened').forEach((pop) => {
+    pop.classList.remove('editor-popover-fixed')
+    requestAnimationFrame(() => placePopover(pop))
+  })
+}
+
 onMounted(() => {
+  popoverObserver = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.target.classList?.contains('ce-popover')) {
+        requestAnimationFrame(() => placePopover(m.target))
+      }
+    }
+  })
+  popoverObserver.observe(holderEl.value, { subtree: true, attributes: true, attributeFilter: ['class'] })
+
   editor = new EditorJS({
     holder: holderEl.value,
     placeholder: props.placeholder,
     data: parseData(props.modelValue),
     tools: {
       header: { class: Header, inlineToolbar: true, config: { placeholder: '标题' } },
-      list: { class: List, inlineToolbar: true },
+      list: { class: ListTools, inlineToolbar: true },
       checklist: { class: Checklist, inlineToolbar: true },
     },
     onChange: scheduleSave,
   })
   editor.isReady.then(() => { ready = true }).catch(() => {})
+  window.addEventListener('resize', repositionOpenPopovers)
+  window.addEventListener('scroll', repositionOpenPopovers, true)
 })
 
 watch(() => props.modelValue, async (val) => {
@@ -104,6 +186,10 @@ watch(() => props.modelValue, async (val) => {
 onBeforeUnmount(() => {
   disposed = true
   clearTimeout(saveTimer)
+  popoverObserver?.disconnect()
+  popoverObserver = null
+  window.removeEventListener('resize', repositionOpenPopovers)
+  window.removeEventListener('scroll', repositionOpenPopovers, true)
   if (editor) {
     try { editor.destroy() } catch { /* 忽略未就绪时的销毁异常 */ }
     editor = null
@@ -119,11 +205,11 @@ defineExpose({ save: saveNow })
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #fff;
-  overflow: hidden;
+  overflow: visible;
   transition: border-color 0.15s;
 }
 .editor-js:focus-within { border-color: #2563eb; }
-.editor-holder { padding: 8px 12px; }
+.editor-holder { padding: 8px 12px; border-radius: 7px; }
 .editor-js :deep(.codex-editor__redactor) { padding-bottom: 12px !important; }
 .editor-js :deep(.ce-block__content),
 .editor-js :deep(.ce-toolbar__content) { max-width: none; }

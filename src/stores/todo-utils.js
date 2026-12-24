@@ -82,12 +82,14 @@ export function editorPlainText(raw) {
     try {
       const parsed = JSON.parse(s)
       if (parsed && Array.isArray(parsed.blocks)) {
-        return parsed.blocks.map((b) => {
-          const d = b.data || {}
-          if (typeof d.text === 'string') return d.text.replace(/<[^>]*>/g, ' ')
-          if (Array.isArray(d.items)) return d.items.map((i) => String(i?.text || '').replace(/<[^>]*>/g, ' ')).join(' ')
-          return ''
-        }).filter(Boolean).join('\n').replace(/\s+/g, ' ').trim()
+        const collect = (node) => {
+          if (typeof node === 'string') return node.replace(/<[^>]*>/g, ' ')
+          if (!node || typeof node !== 'object') return ''
+          return [node.text, node.content, ...(Array.isArray(node.items) ? node.items.map(collect) : [])]
+            .filter(Boolean).join(' ')
+        }
+        return parsed.blocks.map((b) => collect(b.data).trim()).filter(Boolean)
+          .join('\n').replace(/\s+/g, ' ').trim()
       }
     } catch { /* 非 JSON 按纯文本处理 */ }
   }
