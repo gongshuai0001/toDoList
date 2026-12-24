@@ -7,7 +7,8 @@
       </v-card-title>
       <v-card-text class="px-4 pb-2">
         <v-text-field v-model="form.title" label="标题" variant="outlined" density="compact" class="mb-3" hide-details />
-        <v-textarea v-model="form.content" label="内容" variant="outlined" density="compact" rows="7" hide-details />
+        <div class="field-label mb-2">内容</div>
+        <EditorJs ref="contentEditor" v-model="form.content" placeholder="写下你的想法、待办或资料…" min-height="200px" />
       </v-card-text>
       <v-card-actions class="pa-4 pt-2">
         <v-btn v-if="note" color="error" variant="tonal" size="small" @click="remove">删除</v-btn>
@@ -20,13 +21,15 @@
 </template>
 
 <script setup>
-import { inject, reactive, watch } from 'vue'
+import { inject, reactive, ref, watch } from 'vue'
 import { useTodoStore } from '@/stores/todo.js'
+import EditorJs from '@/components/common/EditorJs.vue'
 
 const props = defineProps({ modelValue: Boolean, note: { type: Object, default: null } })
 const emit = defineEmits(['update:modelValue'])
 const store = useTodoStore()
 const toast = inject('toast', () => {})
+const contentEditor = ref(null)
 const form = reactive({ title: '', content: '' })
 
 watch(() => props.modelValue, (open) => {
@@ -37,7 +40,7 @@ watch(() => props.modelValue, (open) => {
 
 async function submit() {
   const title = form.title.trim()
-  const content = form.content.trim()
+  const content = (await contentEditor.value?.save()) || ''
   if (!title && !content) { toast('请输入笔记内容'); return }
   try {
     if (props.note) await store.updateNote(props.note.id, { title, content })
@@ -59,3 +62,7 @@ async function remove() {
   }
 }
 </script>
+
+<style scoped>
+.field-label { font-size: 12px; color: #6b7280; margin-bottom: 6px; font-weight: 500; }
+</style>

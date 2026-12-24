@@ -73,3 +73,23 @@ export function nextRepeatDate(planDate, repeatDays) {
   }
   return null
 }
+
+/** 从 Editor.js JSON 或旧版纯文本中提取可读纯文本，用于列表摘要与空值判断。 */
+export function editorPlainText(raw) {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  if (s.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(s)
+      if (parsed && Array.isArray(parsed.blocks)) {
+        return parsed.blocks.map((b) => {
+          const d = b.data || {}
+          if (typeof d.text === 'string') return d.text.replace(/<[^>]*>/g, ' ')
+          if (Array.isArray(d.items)) return d.items.map((i) => String(i?.text || '').replace(/<[^>]*>/g, ' ')).join(' ')
+          return ''
+        }).filter(Boolean).join('\n').replace(/\s+/g, ' ').trim()
+      }
+    } catch { /* 非 JSON 按纯文本处理 */ }
+  }
+  return s
+}

@@ -58,7 +58,8 @@
         </div>
         <div class="hint mb-4">完成任务后自动按所选星期生成下个周期任务</div>
 
-        <v-textarea v-model="form.desc" label="描述" variant="outlined" density="compact" rows="2" hide-details />
+        <div class="field-label mb-2">描述</div>
+        <EditorJs ref="descEditor" v-model="form.description" placeholder="补充任务细节、步骤或参考资料…" min-height="110px" />
       </v-card-text>
 
       <v-card-actions class="pa-4 pt-2">
@@ -72,9 +73,10 @@
 </template>
 
 <script setup>
-import { inject, reactive, watch } from 'vue'
+import { inject, reactive, ref, watch } from 'vue'
 import { QUADRANTS, WEEK, todayStr } from '@/stores/todo-utils.js'
 import { useTodoStore } from '@/stores/todo.js'
+import EditorJs from '@/components/common/EditorJs.vue'
 
 const props = defineProps({
   modelValue: Boolean,
@@ -86,9 +88,10 @@ const emit = defineEmits(['update:modelValue', 'saved'])
 const store = useTodoStore()
 const toast = inject('toast', () => {})
 
+const descEditor = ref(null)
 const form = reactive({
   title: '', quadrant: 1, category: '', planDate: todayStr(),
-  remindTime: '', repeatDays: [], desc: '',
+  remindTime: '', repeatDays: [], description: '',
 })
 
 watch(() => props.modelValue, (open) => {
@@ -100,7 +103,7 @@ watch(() => props.modelValue, (open) => {
   form.planDate = source.planDate || props.defaultDate || todayStr()
   form.remindTime = source.remindTime || ''
   form.repeatDays = Array.isArray(source.repeatDays) ? source.repeatDays.slice() : []
-  form.desc = source.desc || ''
+  form.description = source.description ?? source.desc ?? ''
 })
 
 function toggleWeek(day) {
@@ -112,6 +115,7 @@ function toggleWeek(day) {
 async function submit() {
   const title = form.title.trim()
   if (!title) { toast('请填写任务标题'); return }
+  const description = (await descEditor.value?.save()) || ''
   const payload = {
     title,
     quadrant: Number(form.quadrant) || 1,
@@ -119,7 +123,7 @@ async function submit() {
     planDate: form.planDate || todayStr(),
     remindTime: form.remindTime || '',
     repeatDays: form.repeatDays.slice().sort(),
-    desc: form.desc.trim(),
+    description,
   }
   try {
     if (props.task) {

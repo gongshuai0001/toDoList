@@ -71,6 +71,6 @@ export function normalizeTaskFields(input = {}) {
         ? [...new Set(input.repeatDays.map(Number).filter((n) => n >= 1 && n <= 7))]
         : []
     ),
-    description: String(input.description ?? input.desc ?? '').slice(0, 2000),
+    description: String(input.description ?? input.desc ?? '').slice(0, 10000),
   }
 }

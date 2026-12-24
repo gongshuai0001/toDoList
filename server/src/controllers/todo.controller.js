@@ -109,7 +109,7 @@ export function createNote(req, res) {
   const id = uid()
   const now = new Date().toISOString()
   db.prepare('INSERT INTO notes (id, user_id, title, content, updated_at) VALUES (?, ?, ?, ?, ?)')
-    .run(id, req.userId, String(req.body?.title || '').slice(0, 200), String(req.body?.content || '').slice(0, 10000), now)
+    .run(id, req.userId, String(req.body?.title || '').slice(0, 200), String(req.body?.content || '').slice(0, 30000), now)
   return ok(res, rowToNote(db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?').get(id, req.userId)))
 }
 
@@ -121,7 +121,7 @@ export function updateNote(req, res) {
   db.prepare('UPDATE notes SET title = ?, content = ?, updated_at = ? WHERE id = ? AND user_id = ?')
     .run(
       req.body?.title === undefined ? current.title : String(req.body.title).slice(0, 200),
-      req.body?.content === undefined ? current.content : String(req.body.content).slice(0, 10000),
+      req.body?.content === undefined ? current.content : String(req.body.content).slice(0, 30000),
       now, req.params.id, req.userId
     )
   return ok(res, rowToNote(db.prepare('SELECT * FROM notes WHERE id = ? AND user_id = ?').get(req.params.id, req.userId)))
@@ -188,7 +188,7 @@ export function importData(req, res) {
     })
     const insertNote = db.prepare('INSERT INTO notes (id, user_id, title, content, updated_at) VALUES (?, ?, ?, ?, ?)')
     notesInput.forEach((n) => {
-      insertNote.run(uid(), userId, String(n?.title || '').slice(0, 200), String(n?.content || '').slice(0, 10000), n?.updatedAt || now)
+      insertNote.run(uid(), userId, String(n?.title || '').slice(0, 200), String(n?.content || '').slice(0, 30000), n?.updatedAt || now)
     })
   })()
   return getState(req, res)

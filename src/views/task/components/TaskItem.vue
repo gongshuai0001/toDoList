@@ -20,7 +20,7 @@
           每{{ task.repeatDays.map(d => WEEK[d - 1]).join('') }}
         </span>
         <span v-if="status === 'delayed'" class="chip warn">已延期</span>
-        <span v-if="task.desc" class="badge">有描述</span>
+        <span v-if="editorPlainText(task.description || task.desc)" class="badge">有描述</span>
       </div>
     </div>
 
@@ -30,7 +30,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { WEEK, quadrantOf, statusOf, fmtShort } from '@/stores/todo-utils.js'
+import { WEEK, quadrantOf, statusOf, fmtShort, editorPlainText } from '@/stores/todo-utils.js'
 
 const props = defineProps({ task: { type: Object, required: true } })
 defineEmits(['toggle', 'edit'])

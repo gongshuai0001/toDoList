@@ -7,7 +7,7 @@
     <v-card class="note-list">
       <div v-for="n in notes" :key="n.id" class="note-item" @click="open(n)">
         <div class="note-title">{{ n.title || '无标题' }}</div>
-        <div class="note-text">{{ n.content || '' }}</div>
+        <div class="note-text">{{ editorPlainText(n.content) }}</div>
         <div class="note-time">{{ fmtDateTime(n.updatedAt) }}</div>
       </div>
       <EmptyState v-if="!notes.length" title="还没有笔记" description="记录一些临时的想法吧" />
@@ -20,7 +20,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useTodoStore } from '@/stores/todo.js'
-import { fmtDateTime } from '@/stores/todo-utils.js'
+import { fmtDateTime, editorPlainText } from '@/stores/todo-utils.js'
 import EmptyState from '@/components/common/EmptyState.vue'
 import NoteFormDialog from './components/NoteFormDialog.vue'
 
@@ -42,7 +42,17 @@ function open(note = null) {
 .note-item { padding: 13px 14px; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
 .note-item:last-child { border-bottom: none; }
 .note-title { font-weight: 600; font-size: 14px; }
-.note-text { font-size: 12px; color: #6b7280; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
+.note-text {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 4px;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .note-time { font-size: 11px; color: #9ca3af; margin-top: 7px; }
 @media (min-width: 960px) {
   .section-head { margin-bottom: 12px; }
