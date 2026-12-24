@@ -4,7 +4,7 @@
       <div class="section-title">我的笔记 <v-chip size="x-small" variant="outlined">{{ notes.length }}</v-chip></div>
       <button class="link-btn" @click="open()">+ 新建笔记</button>
     </div>
-    <v-card>
+    <v-card class="note-list">
       <div v-for="n in notes" :key="n.id" class="note-item" @click="open(n)">
         <div class="note-title">{{ n.title || '无标题' }}</div>
         <div class="note-text">{{ n.content || '' }}</div>
@@ -44,4 +44,28 @@ function open(note = null) {
 .note-title { font-weight: 600; font-size: 14px; }
 .note-text { font-size: 12px; color: #6b7280; margin-top: 4px; white-space: pre-wrap; word-break: break-word; }
 .note-time { font-size: 11px; color: #9ca3af; margin-top: 7px; }
+@media (min-width: 960px) {
+  .section-head { margin-bottom: 12px; }
+  .link-btn { cursor: pointer; }
+  .note-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+    background: transparent;
+    border: none;
+    padding: 0;
+  }
+  .note-item {
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 12px;
+    padding: 16px;
+    transition: box-shadow 0.15s, transform 0.15s;
+  }
+  .note-item:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06); transform: translateY(-1px); }
+  .note-item:last-child { border-bottom: 1px solid rgba(0, 0, 0, 0.06); }
+  .note-title { font-size: 15px; }
+  .note-text { font-size: 13px; }
+  .note-list :deep(.empty) { grid-column: 1 / -1; background: #fff; border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 12px; }
+}
 </style>

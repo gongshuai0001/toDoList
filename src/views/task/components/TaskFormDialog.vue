@@ -1,5 +1,5 @@
 <template>
-  <v-dialog :model-value="modelValue" max-width="420" @update:model-value="$emit('update:modelValue', $event)">
+  <v-dialog :model-value="modelValue" max-width="480" @update:model-value="$emit('update:modelValue', $event)">
     <v-card>
       <v-card-title class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between pa-4 pb-2">
         <span>{{ task ? '编辑任务' : '新建任务' }}</span>
@@ -176,6 +176,9 @@ async function remove() {
 .choice.active { background: #eff6ff; border-color: #2563eb; color: #2563eb; font-weight: 500; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; min-width: 0; }
+@media (max-width: 400px) {
+  .row { flex-direction: column; }
+}
 .week-row { display: flex; gap: 6px; }
 .week-btn {
   flex: 1;

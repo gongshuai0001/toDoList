@@ -1,5 +1,5 @@
 <template>
-  <v-dialog :model-value="modelValue" max-width="420" @update:model-value="$emit('update:modelValue', $event)">
+  <v-dialog :model-value="modelValue" max-width="520" @update:model-value="$emit('update:modelValue', $event)">
     <v-card>
       <v-card-title class="text-subtitle-1 font-weight-bold d-flex align-center justify-space-between pa-4 pb-2">
         <span>{{ note ? '编辑笔记' : '新建笔记' }}</span>

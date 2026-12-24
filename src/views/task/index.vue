@@ -1,59 +1,72 @@
 <template>
   <div>
-    <div class="tabs mb-3">
-      <button
-        v-for="c in ['全部', ...store.categories]"
-        :key="c"
-        class="tab"
-        :class="{ active: activeCat === c }"
-        @click="activeCat = c"
-      >{{ c }}</button>
-      <button v-if="store.categories.length < 4" class="tab tab-add" @click="goCategories">+ 标签</button>
+    <div class="task-toolbar mb-3">
+      <div class="tabs">
+        <button
+          v-for="c in ['全部', ...store.categories]"
+          :key="c"
+          class="tab"
+          :class="{ active: activeCat === c }"
+          @click="activeCat = c"
+        >{{ c }}</button>
+        <button v-if="store.categories.length < 4" class="tab tab-add" @click="goCategories">+ 标签</button>
+      </div>
+      <v-btn class="pc-create" color="primary" prepend-icon="mdi-plus" rounded="lg" size="small" @click="openCreate()">
+        新建任务
+      </v-btn>
     </div>
 
-    <PageHeader title="进行中" color="#3B82F6" :count="active.length" />
-    <v-card class="mb-4">
-      <TaskItem
-        v-for="t in active"
-        :key="t.id"
-        :task="t"
-        @toggle="onToggle"
-        @edit="openEdit"
-      />
-      <EmptyState v-if="!active.length" description="暂无进行中的任务" />
-    </v-card>
+    <div class="task-layout">
+      <section class="task-col">
+        <PageHeader title="进行中" color="#3B82F6" :count="active.length" />
+        <v-card>
+          <TaskItem
+            v-for="t in active"
+            :key="t.id"
+            :task="t"
+            @toggle="onToggle"
+            @edit="openEdit"
+          />
+          <EmptyState v-if="!active.length" description="暂无进行中的任务" />
+        </v-card>
+      </section>
 
-    <PageHeader title="已延期" color="#EF4444" :count="delayed.length" />
-    <v-card class="mb-4">
-      <TaskItem
-        v-for="t in delayed"
-        :key="t.id"
-        :task="t"
-        @toggle="onToggle"
-        @edit="openEdit"
-      />
-      <EmptyState v-if="!delayed.length" description="暂无已延期的任务" />
-    </v-card>
+      <section class="task-col">
+        <PageHeader title="已延期" color="#EF4444" :count="delayed.length" />
+        <v-card>
+          <TaskItem
+            v-for="t in delayed"
+            :key="t.id"
+            :task="t"
+            @toggle="onToggle"
+            @edit="openEdit"
+          />
+          <EmptyState v-if="!delayed.length" description="暂无已延期的任务" />
+        </v-card>
+      </section>
 
-    <PageHeader :title="showAllDone ? '已完成（全部）' : '今日完成'" color="#10B981" :count="shownDone.length">
-      <template #action>
-        <button v-if="done.length" class="link-btn" @click="showAllDone = !showAllDone">
-          {{ showAllDone ? '只看今日完成' : '查看全部已完成' }}
-        </button>
-      </template>
-    </PageHeader>
-    <v-card class="mb-4">
-      <TaskItem
-        v-for="t in shownDone"
-        :key="t.id"
-        :task="t"
-        @toggle="onToggle"
-        @edit="openEdit"
-      />
-      <EmptyState v-if="!shownDone.length" description="暂无已完成任务" />
-    </v-card>
+      <section class="task-col">
+        <PageHeader :title="showAllDone ? '已完成（全部）' : '今日完成'" color="#10B981" :count="shownDone.length">
+          <template #action>
+            <button v-if="done.length" class="link-btn" @click="showAllDone = !showAllDone">
+              {{ showAllDone ? '只看今日完成' : '查看全部已完成' }}
+            </button>
+          </template>
+        </PageHeader>
+        <v-card>
+          <TaskItem
+            v-for="t in shownDone"
+            :key="t.id"
+            :task="t"
+            @toggle="onToggle"
+            @edit="openEdit"
+          />
+          <EmptyState v-if="!shownDone.length" description="暂无已完成任务" />
+        </v-card>
+      </section>
+    </div>
 
-    <EmptyState v-if="!all.length" title="清单还是空的" description="点右下角 + 创建第一条任务" />
+    <EmptyState v-if="!all.length" title="清单还是空的" description="点右下角 + 或上方「新建任务」创建第一条任务" />
 
     <v-btn class="fab" color="primary" icon="mdi-plus" size="large" @click="openCreate()" />
 
@@ -136,7 +149,8 @@ watch(() => route.query.date, (d) => {
 </script>
 
 <style scoped>
-.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.task-toolbar { display: flex; align-items: center; gap: 10px; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {
   padding: 6px 13px;
@@ -146,16 +160,35 @@ watch(() => route.query.date, (d) => {
   background: #f1f5f9;
   white-space: nowrap;
   flex: none;
+  cursor: pointer;
 }
 .tab.active { background: #2563eb; color: #fff; font-weight: 500; }
 .tab-add { border: 1px dashed #cbd5e1; color: #6b7280; background: transparent; }
 .link-btn { color: #2563eb; font-size: 12px; font-weight: 500; }
+.task-col { margin-bottom: 16px; }
+.pc-create { display: none !important; }
 .fab {
   position: absolute;
   right: 18px;
-  bottom: 82px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
   width: 52px !important;
   height: 52px !important;
   z-index: 5;
+}
+@media (min-width: 960px) {
+  .tabs { gap: 8px; }
+  .tab { padding: 7px 16px; font-size: 13px; }
+  .pc-create { display: inline-flex !important; }
+  .fab { display: none !important; }
+  .task-layout {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .task-col { margin-bottom: 0; }
+}
+@media (min-width: 960px) and (max-width: 1180px) {
+  .task-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

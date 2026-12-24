@@ -1,11 +1,21 @@
 <template>
   <header class="app-header">
     <div class="d-flex align-center justify-space-between">
-      <div>
+      <div class="header-title-wrap">
         <h1 class="app-title">{{ title }}</h1>
         <div class="app-sub">{{ subtitle }}</div>
       </div>
-      <v-btn icon="mdi-download-outline" variant="text" size="small" color="grey-darken-1" @click="$emit('export')" />
+      <div class="d-flex align-center gap-2">
+        <slot name="actions" />
+        <v-btn
+          icon="mdi-download-outline"
+          variant="text"
+          size="small"
+          color="grey-darken-1"
+          :title="'导出备份'"
+          @click="$emit('export')"
+        />
+      </div>
     </div>
     <slot />
   </header>
@@ -33,5 +43,10 @@ defineEmits(['export'])
   font-size: 11px;
   color: #6b7280;
   margin-top: 2px;
+}
+@media (min-width: 960px) {
+  .app-header { padding: 18px 32px; }
+  .app-title { font-size: 21px; font-weight: 700; }
+  .app-sub { font-size: 12px; margin-top: 3px; }
 }
 </style>

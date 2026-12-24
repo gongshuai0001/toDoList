@@ -1,42 +1,46 @@
 <template>
   <div>
-    <v-card class="mb-4">
-      <div class="calendar-head">
-        <v-btn icon="mdi-chevron-left" variant="text" size="small" @click="shiftMonth(-1)" />
-        <div class="cal-title">{{ month.getFullYear() }}年{{ month.getMonth() + 1 }}月</div>
-        <v-btn icon="mdi-chevron-right" variant="text" size="small" @click="shiftMonth(1)" />
-      </div>
-      <div class="cal-grid">
-        <div v-for="w in WEEK" :key="w" class="cal-wd">{{ w }}</div>
-        <button
-          v-for="cell in cells"
-          :key="cell.date"
-          class="cal-day"
-          :class="{ other: cell.other, today: cell.date === todayStr(), selected: cell.date === selected }"
-          @click="selected = cell.date"
-        >
-          <span>{{ cell.day }}</span>
-          <span class="cal-dots">
-            <i v-for="(c, i) in cell.dots" :key="i" :style="{ background: c }" />
-          </span>
-        </button>
-      </div>
-    </v-card>
+    <div class="calendar-layout">
+      <v-card>
+        <div class="calendar-head">
+          <v-btn icon="mdi-chevron-left" variant="text" size="small" @click="shiftMonth(-1)" />
+          <div class="cal-title">{{ month.getFullYear() }}年{{ month.getMonth() + 1 }}月</div>
+          <v-btn icon="mdi-chevron-right" variant="text" size="small" @click="shiftMonth(1)" />
+        </div>
+        <div class="cal-grid">
+          <div v-for="w in WEEK" :key="w" class="cal-wd">{{ w }}</div>
+          <button
+            v-for="cell in cells"
+            :key="cell.date"
+            class="cal-day"
+            :class="{ other: cell.other, today: cell.date === todayStr(), selected: cell.date === selected }"
+            @click="selected = cell.date"
+          >
+            <span>{{ cell.day }}</span>
+            <span class="cal-dots">
+              <i v-for="(c, i) in cell.dots" :key="i" :style="{ background: c }" />
+            </span>
+          </button>
+        </div>
+      </v-card>
 
-    <div class="section-head">
-      <div class="section-title">{{ fmtShort(selected) }} · {{ selected }}</div>
-      <button class="link-btn" @click="addOnDay">+ 添加任务</button>
+      <div class="day-panel">
+        <div class="section-head">
+          <div class="section-title">{{ fmtShort(selected) }} · {{ selected }}</div>
+          <button class="link-btn" @click="addOnDay">+ 添加任务</button>
+        </div>
+        <v-card>
+          <TaskItem
+            v-for="t in dayTasks"
+            :key="t.id"
+            :task="t"
+            @toggle="onToggle"
+            @edit="editTask"
+          />
+          <EmptyState v-if="!dayTasks.length" description="这一天没有安排任务" />
+        </v-card>
+      </div>
     </div>
-    <v-card>
-      <TaskItem
-        v-for="t in dayTasks"
-        :key="t.id"
-        :task="t"
-        @toggle="onToggle"
-        @edit="editTask"
-      />
-      <EmptyState v-if="!dayTasks.length" description="这一天没有安排任务" />
-    </v-card>
 
     <TaskFormDialog v-model="dialog" :task="editing" :default-date="selected" />
   </div>
@@ -136,5 +140,21 @@ async function onToggle(id) {
 .cal-dots i { width: 4px; height: 4px; border-radius: 50%; display: block; }
 .section-head { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 8px; }
 .section-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
-.link-btn { color: #2563eb; font-size: 12px; font-weight: 500; }
+.link-btn { color: #2563eb; font-size: 12px; font-weight: 500; cursor: pointer; }
+.day-panel { margin-top: 16px; }
+@media (min-width: 960px) {
+  .calendar-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .day-panel { margin-top: 0; }
+  .calendar-head { padding: 16px 20px; }
+  .cal-title { font-size: 17px; }
+  .cal-grid { padding: 0 16px 18px; gap: 5px; }
+  .cal-wd { font-size: 12px; padding: 6px 0; }
+  .cal-day { font-size: 14px; border-radius: 12px; aspect-ratio: auto; height: 60px; }
+  .cal-dots i { width: 5px; height: 5px; }
+}
 </style>

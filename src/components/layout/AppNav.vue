@@ -34,12 +34,15 @@ const items = [
   left: 0;
   right: 0;
   bottom: 0;
-  height: 66px;
+  height: calc(64px + env(safe-area-inset-bottom));
   background: #fff;
   border-top: 1px solid #e5e7eb;
   display: flex;
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 8;
+}
+@media (min-width: 960px) {
+  .bottom-nav { display: none; }
 }
 .nav-item {
   flex: 1;
