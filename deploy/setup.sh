@@ -42,7 +42,8 @@ systemctl enable --now nginx
 systemctl reload nginx
 
 echo "==> 6/7 启动后端（PM2 守护，仅监听 127.0.0.1:3001）"
-pm2 startOrReload "$APP_DIR/ecosystem.config.cjs" --update-env
+pm2 delete todolist-api >/dev/null 2>&1 || true
+pm2 start "$APP_DIR/ecosystem.config.cjs"
 pm2 startup systemd -u root --hp /root >/dev/null 2>&1 || true
 pm2 save
 
