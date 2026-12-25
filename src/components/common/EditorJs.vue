@@ -32,6 +32,8 @@ let disposed = false
 let saveTimer = null
 let saveChain = Promise.resolve()
 let popoverObserver = null
+let lastSerialized = ''
+let isRendering = false
 
 /** 兼容旧版纯文本与 Editor.js JSON 数据，统一转换为 Editor.js 初始数据。 */
 function parseData(raw) {
@@ -62,20 +64,52 @@ function isEmptyOutput(output) {
   return output.blocks.every((b) => !hasContent(b.data))
 }
 
-/** 串行保存，避免 onChange 与表单提交时并发调用 editor.save()。 */
+/**
+ * Editor.js 每次 save() 都会生成新的 time 时间戳，直接 JSON.stringify 会导致
+ * 「编辑器输出 → v-model 回传 → 误判为外部变更 → editor.render() 重建 DOM」的死循环。
+ * 只序列化 blocks，使内容比较稳定。
+ */
+function serialize(output) {
+  if (!output || !Array.isArray(output.blocks) || isEmptyOutput(output)) return ''
+  return JSON.stringify({ blocks: output.blocks })
+}
+
+/** 将外部传入的 v-model（Editor.js JSON 或旧版纯文本）规范化为可比较的值。 */
+function normalize(raw) {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  if (s.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(s)
+      if (parsed && Array.isArray(parsed.blocks)) return serialize(parsed)
+    } catch { /* 非 JSON 按纯文本处理 */ }
+  }
+  return s
+}
+
+/** 串行读取当前内容，保证 onChange 保存、表单提交、外部同步不会并发调用 editor.save()。 */
+function readCurrent() {
+  if (!editor || !ready || disposed) return Promise.resolve(lastSerialized)
+  saveChain = saveChain.then(() => editor.save()).catch(() => null)
+  return saveChain.then(serialize)
+}
+
 function saveNow() {
   if (!editor || !ready || disposed) return Promise.resolve(props.modelValue)
-  saveChain = saveChain.then(() => editor.save()).catch(() => null)
-  return saveChain.then((output) => {
-    if (!output || disposed) return props.modelValue
-    const json = isEmptyOutput(output) ? '' : JSON.stringify(output)
-    if (json !== props.modelValue) emit('update:modelValue', json)
+  return readCurrent().then((json) => {
+    if (disposed) return props.modelValue
+    if (normalize(props.modelValue) !== json) {
+      lastSerialized = json
+      emit('update:modelValue', json)
+    } else {
+      lastSerialized = json
+    }
     return json
   })
 }
 
 function scheduleSave() {
-  if (!ready || disposed) return
+  if (!ready || disposed || isRendering) return
   clearTimeout(saveTimer)
   saveTimer = setTimeout(saveNow, 260)
 }
@@ -151,6 +185,7 @@ onMounted(() => {
   })
   popoverObserver.observe(holderEl.value, { subtree: true, attributes: true, attributeFilter: ['class'] })
 
+  lastSerialized = normalize(props.modelValue)
   editor = new EditorJS({
     holder: holderEl.value,
     placeholder: props.placeholder,
@@ -168,18 +203,24 @@ onMounted(() => {
 })
 
 watch(() => props.modelValue, async (val) => {
-  if (!editor || !ready || disposed) return
-  let current = ''
-  try {
-    const output = await editor.save()
-    current = isEmptyOutput(output) ? '' : JSON.stringify(output)
-  } catch { return }
-  if ((val || '') === current) return
+  if (!editor || !ready || disposed || isRendering) return
+  const next = normalize(val)
+  if (next === lastSerialized) return
+  clearTimeout(saveTimer)
+  const current = await readCurrent()
+  if (disposed || next === current) {
+    lastSerialized = next
+    return
+  }
+  isRendering = true
   ready = false
   try {
     await editor.render(parseData(val))
-  } finally {
+    lastSerialized = next
+  } catch { /* 渲染失败时保持当前编辑器内容 */ }
+  finally {
     ready = true
+    isRendering = false
   }
 })
 
