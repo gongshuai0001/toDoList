@@ -49,11 +49,33 @@ npm run electron:build    # 打包当前平台安装包
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `PORT` | `3001` | 后端监听端口 |
+| `HOST` | 生产 `127.0.0.1`，其余 `0.0.0.0` | 后端监听地址 |
 | `DB_PATH` | `server/data/todolist.db` | SQLite 数据库文件路径 |
 | `TODOLIST_DIST` | `../dist` | 生产态前端静态目录 |
 | `TODOLIST_SECRET` | `server/data/.secret` | Token 签名密钥（建议生产环境显式设置） |
 
 云端部署时，用 Nginx 托管静态资源或直接用 Express 单端口服务，并只对外开放 80/443；Express 监听 `127.0.0.1`，数据库文件定期备份。
+
+### 阿里云 Ubuntu 24.04 轻量应用服务器部署（2核2G）
+
+需以 root 登录服务器，并在轻量控制台【防火墙】放行 TCP 80（SSH 22 保持开放），3001 端口不要对外开放。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/gongshuai0001/toDoList/main/deploy/setup.sh | bash
+```
+
+脚本会自动安装 Node.js 22（`better-sqlite3@13` 要求 Node >= 22）、Nginx、PM2，拉取代码并构建前端，配置 `/api` 反向代理到 `127.0.0.1:3001`，启动 PM2 守护进程，并设置每日 3 点 SQLite 在线备份（保留 14 天）。部署完成后浏览器访问 `http://<公网IP>` 即可注册账号使用。
+
+| 文件 | 用途 |
+|---|---|
+| `deploy/setup.sh` | 一键初始化与更新脚本（可重复执行） |
+| `deploy/nginx.conf` | Nginx 80 端口站点配置，静态资源 + `/api` 反代 |
+| `ecosystem.config.cjs` | PM2 进程配置，生产态仅监听 `127.0.0.1:3001` |
+| `deploy/backup.mjs` | SQLite WAL 在线备份与 14 天清理 |
+
+更新代码：`ssh root@<公网IP> "cd /opt/todolist && bash deploy/setup.sh"`。
+
+若后续绑定域名并启用 HTTPS，需先完成 ICP 备案，再申请免费证书并在 Nginx 配置 443；仅用公网 IP + HTTP 访问无需备案。
 
 ## 目录结构
 

@@ -31,8 +31,8 @@ export function createApp() {
 export function startServer(port = config.port) {
   const app = createApp()
   return new Promise((resolve) => {
-    const server = app.listen(port, () => {
-      console.log(`[toDoList API] http://localhost:${port}`)
+    const server = app.listen(port, config.host, () => {
+      console.log(`[toDoList API] http://${config.host}:${port}`)
       resolve(server)
     })
   })
