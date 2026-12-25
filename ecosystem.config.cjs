@@ -3,7 +3,7 @@ module.exports = {
     {
       name: 'todolist-api',
       cwd: '/opt/todolist',
-      script: 'server/src/app.js',
+      script: 'server/src/start.js',
       interpreter: 'node',
       instances: 1,
       exec_mode: 'fork',

@@ -61,8 +61,11 @@ npm run electron:build    # 打包当前平台安装包
 需以 root 登录服务器，并在轻量控制台【防火墙】放行 TCP 80（SSH 22 保持开放），3001 端口不要对外开放。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/gongshuai0001/toDoList/main/deploy/setup.sh | bash
+git clone https://github.com/gongshuai0001/toDoList.git /opt/todolist
+bash /opt/todolist/deploy/setup.sh
 ```
+
+（国内直连 `raw.githubusercontent.com` 常被重置，因此建议先 `git clone` 再执行本地脚本；后续更新直接重跑 `bash /opt/todolist/deploy/setup.sh`。）
 
 脚本会自动安装 Node.js 22（`better-sqlite3@13` 要求 Node >= 22）、Nginx、PM2，拉取代码并构建前端，配置 `/api` 反向代理到 `127.0.0.1:3001`，启动 PM2 守护进程，并设置每日 3 点 SQLite 在线备份（保留 14 天）。部署完成后浏览器访问 `http://<公网IP>` 即可注册账号使用。
 
